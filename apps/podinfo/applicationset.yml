@@ -1,0 +1,40 @@
+# ApplicationSet — Per-Cluster Kustomize Overlay
+# https://gitlab.com/v11l/infrastructure/homelab01/-/blob/main/docs/applicationset-per-cluster-overlay.md?ref_type=heads
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: podinfo
+  namespace: argocd
+spec:
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            deploy-podinfo: "true"
+        values:
+          overlayPath: "{{metadata.labels.podinfo-overlay}}"
+  template:
+    metadata:
+      name: "podinfo-{{name}}"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/mv11l/homelab01-manifests.git
+        targetRevision: HEAD
+        path: "apps/podinfo/overlays/{{values.overlayPath}}"
+      destination:
+        name: "{{name}}"
+        namespace: podinfo
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false
+        syncOptions:
+          - CreateNamespace=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
